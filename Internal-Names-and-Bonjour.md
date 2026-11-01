@@ -1,4 +1,4 @@
-# Internal Names and Bonjour
+# Internal Names and Apple Bonjour
 
 The problem this page exists for:
 
