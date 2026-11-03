@@ -49,7 +49,7 @@ curl -s http://127.0.0.1:5380/api/version
 ```
 
 ```json
-{"name":"stellardns","version":"24.0.0","node":"v20.x","pid":1234,
+{"name":"stellardns","version":"24.1.0","node":"v20.x","pid":1234,
  "uptimeSec":3,"server":{"bytes":96123,"sha256_16":"..."}}
 ```
 
