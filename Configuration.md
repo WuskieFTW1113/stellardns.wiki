@@ -46,7 +46,7 @@ and take their default when absent.
 | `ecs` | `false` | Send EDNS Client Subnet. Off by default: it leaks topology and most home networks don't need it |
 | `ecsPrefixV4` / `ecsPrefixV6` | `24` / `56` | Prefix length when `ecs` is on |
 | `happyEyeballs` | `false` | Prefer AAAA when both families are available |
-| `filterAAAA` | `false` | Strip AAAA answers entirely — a workaround for broken IPv6, not a fix |
+| `filterAAAA` | `false` | Return NODATA for public AAAA: `true`, or an array of client CIDRs such as `["192.168.1.0/24"]` to scope it. Returns NODATA rather than NXDOMAIN so clients fall back to IPv4 immediately. The case it exists for: clients that are IPv4-only behind a 6in4/HE tunnel, where a reachable-looking AAAA sends them into a path that does not work. Local records, internal zones and LANCache `target6` are unaffected. Set the array in `config.json`; the console shows the scope but toggles only on/off |
 | `dnssec` | `"passthrough"` | `passthrough`, or strict modes with `dnssecStrictDomains` |
 | `workers` | `0` | Resolver processes; `0` means one per core, capped at 8 |
 
