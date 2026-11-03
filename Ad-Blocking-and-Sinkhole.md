@@ -26,6 +26,35 @@ Add them in the console's Blocking tab (one URL per line) or in `blocklists`. Re
 every `blocklistRefreshHours` (24 by default), and a failed refresh keeps the previous set
 rather than emptying your blocking.
 
+### Choosing a list: ads, or destinations?
+
+The number that matters is not how many domains a list holds, but **whether it blocks things
+people need to reach**. Three different jobs get sold as "ad blocking":
+
+| Job | Example lists | Blocks | Leaves working |
+|---|---|---|---|
+| **Ads and trackers only** | OISD small, Peter Lowe | Ad, tracking, telemetry and phishing domains | Every destination — TikTok, Instagram, YouTube |
+| **Ads plus annoyances** | HaGeZi Multi LIGHT / PRO | The above, plus metrics, scams, pop-ups | Most destinations; occasional embeds |
+| **Content** | HaGeZi social / nsfw, Blocklist Project tiktok / porn | Whole services | Nothing — the app stops loading |
+
+The console's **Blocking → Blocklists** tab groups these into two sections. *Ads only* is the
+one to pick for a school, office, or any network where filtering must not become a content wall:
+it installs OISD small and Peter Lowe together and blocks no browsing destination. *Full
+protection* adds HaGeZi PRO or the AdGuard DNS filter — and that one is a bundle, whose own
+header lists a **Social Media filter** component, so it can interfere with social apps.
+
+Read the header of any list before deploying it:
+
+```
+! Title: ...
+! Description: ...
+! Last modified: ...
+! Expires: ...
+```
+
+A list whose `Last modified` is months old is dormant or abandoned; a domain count tells you
+nothing about freshness. Both checks take ten seconds and predict breakage better than size does.
+
 ### Allowlist, pause, and "why"
 
 - **Allowlist** (`blockAllowlist`) overrides every list for a domain *and its subdomains*.
@@ -57,9 +86,33 @@ Blocklist detectors — the scripts sites run to notice you're blocking their ad
 address that belongs to your own network, so the response is indistinguishable from any other
 LAN host from the client's point of view.
 
-The address is **discovered, not configured**. At boot the resolver reads the default route,
-probes candidate addresses on it, and picks one that answers. `sinkholeIP` exists to override
-that, and `sinkholeIPv6` for the v6 side.
+The address is **discovered, not configured**. At boot the resolver asks the kernel which
+source address it would use for the internet (a UDP connect, no packets sent), scans the
+non-virtual interfaces as a fallback, and hands out its own address *on the client's own
+subnet* — a box serving two VLANs gives each one an address it can actually route to.
+`sinkholeIP` overrides all of that, and `sinkholeIPv6` covers the v6 side.
+
+### What keeps it from looking like a filter
+
+A filter is recognizable by its *constants*. Every blocked name getting the same address,
+the same TTL, and a stub that answers any Host header is a fingerprint, even when each
+individual answer looks plausible.
+
+- **Per-name TTL.** A blocked name gets a TTL derived from the name itself, in the
+  300–3600 s range real zones use. It is deterministic: ask twice and you get the same
+  number, ask ten domains and you get ten different zones.
+- **NODATA with an SOA.** A blocked AAAA with no `sinkholeIPv6` returns `NOERROR` with no
+  answers, plus the synthetic zone SOA a recursor would have cached the negative under.
+  NXDOMAIN would say "this domain does not exist"; NODATA says "not this type", which is
+  the truth and is what every real dual-stack-less zone returns.
+- **One answer per outcome.** A CNAME-cloaked tracker gets the same reply as a plain ad
+  hit. Anything else is a map of which blocks to look at.
+- **No Extended DNS Errors.** EDE 15/17 is a machine-readable "blocked"/"filtered". In
+  stealth mode nothing on a block path attaches one, including the NXDOMAINs that still
+  have to happen — a disabled launcher category, a `blockAll` device group.
+- **A stub that only serves blocked names.** Request `/collect` from a name that is not on
+  a blocklist and you get a plain `404`, like any other host that does not run that
+  service. An open stub is an oracle: it proves a sinkhole exists where nothing should be.
 
 When sinkhole mode is active the resolver also runs a stub HTTP server on port 80 so the
 connection completes rather than timing out. It echoes CORS headers, so an XHR that expects a
@@ -101,8 +154,8 @@ curl -s -H "x-api-token: $TOKEN" 'http://127.0.0.1:5380/api/blocking/why?domain=
 # 2. What does the answer look like?
 dig @127.0.0.1 ads.example.com A +noall +answer
 
-# 3. Which address is the sinkhole using?
-curl -s -H "x-api-token: $TOKEN" http://127.0.0.1:5380/api/stats | grep -o '"sinkholeIP":"[^"]*"'
+# 3. Which address is the sinkhole using, and is the stub up?
+curl -s -H "x-api-token: $TOKEN" http://127.0.0.1:5380/api/stats | grep -o '"stealth":{[^}]*}'
 ```
 
 In `sinkhole` mode, step 2 should return an address on your LAN and nothing else — no
